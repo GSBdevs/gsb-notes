@@ -20,7 +20,8 @@ export function usePresence() {
     supabase.auth.getUser().then(({ data }) => {
       if (cancelled || !data.user || !supabase) return
       const uid = data.user.id
-      channel = supabase.channel('sb-notas:presence', { config: { presence: { key: uid } } })
+      // Canal PRIVADO (0044): só usuário logado entra (política em realtime.messages).
+      channel = supabase.channel('sb-notas:presence', { config: { private: true, presence: { key: uid } } })
       const sync = () => setOnlineIds(Object.keys(channel!.presenceState()))
       channel
         .on('presence', { event: 'sync' }, sync)

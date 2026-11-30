@@ -46,7 +46,7 @@ async function createUser(body: Body) {
 
   if (!name) return json({ error: 'Informe o nome.' }, 400)
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'E-mail inválido.' }, 400)
-  if (password.length < 6) return json({ error: 'A senha precisa de ao menos 6 caracteres.' }, 400)
+  if (password.length < 8) return json({ error: 'A senha precisa de ao menos 8 caracteres.' }, 400)
   if (!['admin', 'suporte', 'member'].includes(role)) return json({ error: 'Papel inválido.' }, 400)
 
   // email_confirm: sem isso o login falha com "Email not confirmed".

@@ -21,8 +21,8 @@ export function ChangePasswordScreen() {
 
   const submit = async () => {
     setError(null)
-    if (password.length < 6) {
-      setError('A senha precisa de ao menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('A senha precisa de ao menos 8 caracteres.')
       return
     }
     if (password !== confirm) {
@@ -73,7 +73,7 @@ export function ChangePasswordScreen() {
             value={password}
             autoComplete="new-password"
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Mín. 6 caracteres"
+            placeholder="Mín. 8 caracteres"
             className={field}
           />
 
