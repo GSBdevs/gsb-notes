@@ -212,6 +212,14 @@ interface AppState {
   /** Som do alarme (Android): URI + nome do toque escolhido no seletor do sistema. */
   setAlarmSound: (uri: string | null, name: string) => void
 
+  // Meu Dia (doc 23, teste, master): horários do ritual e o timer de foco (persistidos).
+  dayRitual: { plan: string; close: string }
+  setDayRitual: (patch: Partial<{ plan: string; close: string }>) => void
+  /** Foco em andamento (Pomodoro). `endsAt` em ms. null = parado. */
+  focus: { label: string; itemId: string | null; minutes: number; endsAt: number } | null
+  startFocus: (f: { label: string; itemId: string | null; minutes: number }) => void
+  stopFocus: () => void
+
   // Rotas (teste, master): ponto de partida das rotas e horário de saída (doc 19 §3.2 — base única).
   routeBase: RouteBase | null
   setRouteBase: (b: RouteBase | null) => void
@@ -441,6 +449,12 @@ export const useAppStore = create<AppState>()(
       setAlarmSound: (uri, name) =>
         set((s) => ({ settings: { ...s.settings, alarmSoundUri: uri, alarmSoundName: name } })),
 
+      dayRitual: { plan: '08:00', close: '17:00' },
+      setDayRitual: (patch) => set((s) => ({ dayRitual: { ...s.dayRitual, ...patch } })),
+      focus: null,
+      startFocus: (f) => set({ focus: { ...f, endsAt: Date.now() + f.minutes * 60_000 } }),
+      stopFocus: () => set({ focus: null }),
+
       routeBase: null,
       setRouteBase: (b) => set({ routeBase: b }),
       routeStart: '08:00',
@@ -449,7 +463,7 @@ export const useAppStore = create<AppState>()(
     {
       name: 'sb-notas.app.v1',
       // Só auth, perfil e preferências persistem; estado efêmero (editor/disparo/toast) não.
-      partialize: (s) => ({ authed: s.authed, settings: s.settings, profile: s.profile, muralView: s.muralView, completedSort: s.completedSort, routeBase: s.routeBase, routeStart: s.routeStart }),
+      partialize: (s) => ({ authed: s.authed, settings: s.settings, profile: s.profile, muralView: s.muralView, completedSort: s.completedSort, routeBase: s.routeBase, routeStart: s.routeStart, dayRitual: s.dayRitual, focus: s.focus }),
       // Deep-merge para blobs antigos herdarem chaves novas (ex.: autostart, profile.color).
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>
