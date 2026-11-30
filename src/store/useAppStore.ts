@@ -9,6 +9,24 @@ function creationWorkspaceId(scope: string | null): string | null {
   return scope === GENERAL_SCOPE_ID ? null : scope
 }
 
+/** Rascunho novo com algo escrito (vale guardar ao cancelar). */
+function hasContent(d: ReminderDraft, itemInput = ''): boolean {
+  return (
+    !!d.title.trim() ||
+    !!d.body.trim() ||
+    d.tags.length > 0 ||
+    d.checklist.length > 0 ||
+    d.shares.length > 0 ||
+    !!itemInput.trim()
+  )
+}
+
+/** Ao recuperar um rascunho, um horário que já passou volta para "agora" (senão dispararia na hora). */
+function refreshPastTime(d: ReminderDraft): ReminderDraft {
+  if (d.remindAt && new Date(d.remindAt).getTime() < Date.now()) return { ...d, remindAt: nowRoundedIso() }
+  return d
+}
+
 function blankDraft(kind: 'reminder' | 'doc' = 'reminder'): ReminderDraft {
   return {
     mode: 'new',
@@ -126,14 +144,29 @@ interface AppState {
   openEditorWithDraft: (partial: Partial<ReminderDraft>) => void
   /** Abre o editor de um item EXISTENTE com mudanças pré-aplicadas (ex.: editar/ação da IA). Confirma/salva. */
   openEditorForEdit: (reminder: Reminder, patch: Partial<ReminderDraft>) => void
+  /** Cancelar: um lembrete NOVO com algo escrito fica guardado e volta no próximo "Novo lembrete". */
   closeEditor: () => void
+  /** Fecha depois de salvar: descarta o rascunho guardado. */
+  finishEditor: () => void
+  /** Rascunho de lembrete novo cancelado (só em memória). */
+  reminderStash: ReminderDraft | null
+  /** "Descartar" do aviso de rascunho recuperado: volta o editor ao lembrete em branco. */
+  discardReminderDraft: () => void
   patchDraft: (patch: Partial<ReminderDraft>) => void
 
   // editor (tarefas — kind 'doc')
   taskOpen: boolean
   taskDraft: ReminderDraft
   openTask: (reminder?: Reminder | null) => void
+  /** Cancelar: uma tarefa NOVA com algo escrito fica guardada (com o item digitado) e volta depois. */
   closeTask: () => void
+  /** Fecha depois de salvar: descarta o rascunho guardado. */
+  finishTask: () => void
+  /** Texto do campo "adicionar item" da tarefa (no store para sobreviver ao cancelar). */
+  taskItemInput: string
+  setTaskItemInput: (v: string) => void
+  taskStash: { draft: ReminderDraft; itemInput: string } | null
+  discardTaskDraft: () => void
   /** Abre o editor de tarefas em MODO ROTA (Logística): existente (com a nota) ou nova numa vaga. */
   openRoute: (reminder: Reminder | null, route: NonNullable<ReminderDraft['route']>) => void
   patchTask: (patch: Partial<ReminderDraft>) => void
@@ -252,20 +285,25 @@ export const useAppStore = create<AppState>()(
 
   editorOpen: false,
   draft: blankDraft(),
-  openEditor: (reminder) =>
+  openEditor: (reminder) => {
+    const stash = reminder ? null : get().reminderStash
     set({
       editorOpen: true,
       draft: reminder
         ? draftFrom(reminder)
-        : // Novo lembrete: já abre com a data/hora atuais, no quadro ativo e com o padrão de auto-snooze.
-          {
-            ...blankDraft(),
-            remindAt: nowRoundedIso(),
-            workspaceId: creationWorkspaceId(get().activeWorkspaceId),
-            autoSnooze: get().settings.autoSnooze,
-            snoozeIntervalMin: get().settings.snoozeInterval,
-          },
-    }),
+        : stash
+          ? refreshPastTime(stash)
+          : // Novo lembrete: já abre com a data/hora atuais, no quadro ativo e com o padrão de auto-snooze.
+            {
+              ...blankDraft(),
+              remindAt: nowRoundedIso(),
+              workspaceId: creationWorkspaceId(get().activeWorkspaceId),
+              autoSnooze: get().settings.autoSnooze,
+              snoozeIntervalMin: get().settings.snoozeInterval,
+            },
+    })
+    if (stash) get().showToast('Rascunho recuperado', { label: 'Descartar', run: () => get().discardReminderDraft() })
+  },
   openEditorWithDraft: (partial) =>
     set({
       editorOpen: true,
@@ -280,22 +318,68 @@ export const useAppStore = create<AppState>()(
     }),
   openEditorForEdit: (reminder, patch) =>
     set({ editorOpen: true, draft: { ...draftFrom(reminder), ...patch } }),
-  closeEditor: () => set({ editorOpen: false }),
+  closeEditor: () =>
+    set((s) =>
+      s.draft.mode === 'new'
+        ? { editorOpen: false, reminderStash: hasContent(s.draft) ? s.draft : null }
+        : { editorOpen: false },
+    ),
+  finishEditor: () => set({ editorOpen: false, reminderStash: null }),
+  reminderStash: null,
+  discardReminderDraft: () =>
+    set({
+      reminderStash: null,
+      draft: {
+        ...blankDraft(),
+        remindAt: nowRoundedIso(),
+        workspaceId: creationWorkspaceId(get().activeWorkspaceId),
+        autoSnooze: get().settings.autoSnooze,
+        snoozeIntervalMin: get().settings.snoozeInterval,
+      },
+    }),
   patchDraft: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
 
   taskOpen: false,
   taskDraft: blankDraft('doc'),
-  openTask: (reminder) =>
+  openTask: (reminder) => {
+    const stash = reminder ? null : get().taskStash
     set({
       taskOpen: true,
+      taskItemInput: stash?.itemInput ?? '',
       taskDraft: reminder
         ? draftFrom(reminder)
-        : { ...blankDraft('doc'), workspaceId: creationWorkspaceId(get().activeWorkspaceId) }, // nova tarefa no quadro ativo
+        : stash
+          ? stash.draft
+          : { ...blankDraft('doc'), workspaceId: creationWorkspaceId(get().activeWorkspaceId) }, // nova tarefa no quadro ativo
+    })
+    if (stash) get().showToast('Rascunho recuperado', { label: 'Descartar', run: () => get().discardTaskDraft() })
+  },
+  closeTask: () =>
+    set((s) =>
+      // Rota nova não é guardada: depende da vaga/cidade de onde foi aberta.
+      s.taskDraft.mode === 'new' && s.taskDraft.kind === 'doc'
+        ? {
+            taskOpen: false,
+            taskStash: hasContent(s.taskDraft, s.taskItemInput)
+              ? { draft: s.taskDraft, itemInput: s.taskItemInput }
+              : null,
+          }
+        : { taskOpen: false },
+    ),
+  finishTask: () => set({ taskOpen: false, taskStash: null }),
+  taskItemInput: '',
+  setTaskItemInput: (taskItemInput) => set({ taskItemInput }),
+  taskStash: null,
+  discardTaskDraft: () =>
+    set({
+      taskStash: null,
+      taskItemInput: '',
+      taskDraft: { ...blankDraft('doc'), workspaceId: creationWorkspaceId(get().activeWorkspaceId) },
     }),
-  closeTask: () => set({ taskOpen: false }),
   openRoute: (reminder, route) =>
     set({
       taskOpen: true,
+      taskItemInput: '',
       taskDraft: reminder ? { ...draftFrom(reminder), route } : { ...blankDraft('doc'), kind: 'route', route },
     }),
   patchTask: (patch) => set((s) => ({ taskDraft: { ...s.taskDraft, ...patch } })),

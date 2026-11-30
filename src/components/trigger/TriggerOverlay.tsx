@@ -158,10 +158,10 @@ export function TriggerOverlay() {
                 },
               }
         }
-        className="relative w-full rounded-xl border-2 border-accent bg-bg-elevated p-[26px]"
+        className="relative flex max-h-[calc(100dvh-3rem)] w-full flex-col rounded-xl border-2 border-accent bg-bg-elevated p-[26px]"
         style={{ boxShadow: GLOW_STATIC }}
       >
-        <div className="mb-4 flex items-center gap-2.5">
+        <div className="mb-4 flex flex-none items-center gap-2.5">
           <span className="grid h-[30px] w-[30px] place-items-center rounded-md bg-accent text-text-on-accent">
             <Icon name="bell-ring" size={16} />
           </span>
@@ -183,8 +183,12 @@ export function TriggerOverlay() {
           </span>
         </div>
 
-        <PriorityBadge priority={reminder.priority} size={12} />
+        <div className="flex-none">
+          <PriorityBadge priority={reminder.priority} size={12} />
+        </div>
 
+        {/* Só o miolo rola: descrição grande não empurra Concluir/Adiar para fora da tela. */}
+        <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
         <h1 className="mb-3 mt-3.5 break-words text-[32px] font-extrabold leading-[1.1] tracking-[-.02em]">
           {reminder.title}
         </h1>
@@ -217,8 +221,9 @@ export function TriggerOverlay() {
             )}
           </div>
         )}
+        </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-none flex-wrap gap-3">
           <button
             onClick={complete}
             className="flex h-[52px] min-w-[130px] flex-1 items-center justify-center gap-2 rounded-xl bg-accent text-[15px] font-bold text-text-on-accent transition-colors hover:bg-accent-hover"
