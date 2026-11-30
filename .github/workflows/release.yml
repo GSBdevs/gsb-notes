@@ -53,6 +53,18 @@ jobs:
       - name: Instalar dependências do front
         run: npm ci
 
+      # O Windows lê a versão do package.json (tauri.conf.json → "../package.json"). Se a tag não bater,
+      # o latest.json sai com a versão antiga e o app instalado não atualiza — então falha aqui.
+      - name: Conferir versão (tag = package.json)
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::A tag é v$TAG, mas o package.json está em $PKG. Atualize o package.json e crie a tag de novo."
+            exit 1
+          fi
+
       - name: Build + assinatura + release (Tauri)
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
