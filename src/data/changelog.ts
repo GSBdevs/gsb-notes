@@ -27,6 +27,17 @@ export const CHANGELOG: Release[] = [
 
   // TODO (dono): confira `version`   (igual ao package.json/tauri.conf.json) e a data antes de lançar.
   {
+    version: '1.8.0',
+    date: '2026-11-30',
+    title: 'Atualizações de Segurança e melhorias de desempenho',
+    changes: [
+      'Atualizações de segurança',
+      'Caso aperte em cancelar no lembrete ou tarefa, o racunho do que foi feito fica salvo',
+      'Otimizações de desempenho',
+    ],
+  },
+
+  {
     version: '1.7.0',
     date: '2026-11-05',
     title: 'Nova aba: Logística',
