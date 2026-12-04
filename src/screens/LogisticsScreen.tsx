@@ -37,7 +37,7 @@ const placeKey = (m: Pick<RouteMeta, 'city' | 'boardId'>) => m.city ?? `b:${m.bo
 /**
  * Logística (doc 21) — liberada para TODOS (30/10): todos veem; Master/Admin/Suporte gerenciam e o
  * técnico (não-gerente) vê e edita SÓ a Rota do dia dele (0040). Três quadros fixos (Serra, Vitória,
- * Vila Velha/Cariacica/Viana), cada um com Rota do dia + Pré-Rota, e cards extras (só nome, uma rota). Rotas são
+ * Vila Velha/Cariacica/Viana), cada um com Rota do dia + Pré-Rota, e cards extras (só nome; também com Rota do dia + Pré-Rota desde a 0047). Rotas são
  * tarefas (mesmo modal, em modo rota). Ao concluir a Rota do dia, o banco move os itens ✗ para a
  * Pré-Rota e a promove a Rota do dia (gatilho da 0038). Concluídos: por cidade → técnico.
  */
@@ -112,7 +112,7 @@ function LogisticsInner() {
     return (
       <div key={slot}>
         <div className="mb-1.5 px-1 text-[11.5px] font-semibold uppercase tracking-[.06em] text-text-muted">
-          {place.boardId ? 'Rota' : SLOT_LABEL[slot]}
+          {SLOT_LABEL[slot]}
         </div>
         {it ? (
           <RouteCard item={it} onOpen={() => open(it)} />
@@ -192,7 +192,7 @@ function LogisticsInner() {
               </div>
             </section>
           ))}
-          {/* Cards extras (0040): só nome, UMA rota, sem Pré-Rota. Quem criou pode excluir. */}
+          {/* Cards extras (0040): só nome; Rota do dia + Pré-Rota como as cidades (0047). Quem criou pode excluir. */}
           {activeBoards.map((b) => (
             <section key={b.id} className="rounded-lg border border-border bg-bg-surface p-3">
               <h2 className="mb-3 flex items-center gap-2 px-1 text-[15px] font-semibold">
@@ -211,7 +211,9 @@ function LogisticsInner() {
                   </button>
                 )}
               </h2>
-              {renderSlot(`b:${b.id}`, { city: null, boardId: b.id }, 'rota')}
+              <div className="flex flex-col gap-3">
+                {(['rota', 'pre_rota'] as const).map((slot) => renderSlot(`b:${b.id}`, { city: null, boardId: b.id }, slot))}
+              </div>
             </section>
           ))}
         </div>
@@ -350,7 +352,7 @@ function NewBoardModal({ onClose }: { onClose: () => void }) {
             className="h-10 w-full rounded-md border border-border bg-bg-elevated px-3 text-sm text-text-primary outline-none placeholder:text-text-muted focus:border-border-strong"
           />
         </label>
-        <p className="text-[12px] text-text-muted">O card tem uma rota só (sem Pré-Rota). Só você poderá excluí-lo.</p>
+        <p className="text-[12px] text-text-muted">O card tem Rota do dia e Pré-Rota, como as cidades. Só você poderá excluí-lo.</p>
       </div>
     </Modal>
   )
