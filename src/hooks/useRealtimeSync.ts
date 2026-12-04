@@ -16,7 +16,8 @@ export function useRealtimeSync() {
   useEffect(() => {
     if (!supabase || !authed) return
     const channel = supabase
-      .channel('sb-notas-sync')
+      // Canal PRIVADO (0044); a RLS das tabelas continua filtrando cada mudança.
+      .channel('sb-notas-sync', { config: { private: true } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, () => {
         qc.invalidateQueries({ queryKey: ['reminders'] })
         // Logística: virada do dia / troca de técnico "tocam" a nota (RPCs e gatilho da 0038).

@@ -224,8 +224,8 @@ function ResetPasswordModal({
 
   const submit = () => {
     setError(null)
-    if (password.length < 6) {
-      setError('A senha precisa de ao menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('A senha precisa de ao menos 8 caracteres.')
       return
     }
     reset.mutate(
@@ -269,7 +269,7 @@ function ResetPasswordModal({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !reset.isPending && submit()}
-          placeholder="Nova senha (mín. 6 caracteres)"
+          placeholder="Nova senha (mín. 8 caracteres)"
           className="h-11 w-full rounded-md border border-border bg-bg-base px-3.5 text-sm text-text-primary outline-none focus:border-accent"
         />
         {error && (
@@ -297,8 +297,8 @@ function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
       setError('Preencha o nome e o e-mail.')
       return
     }
-    if (password.length < 6) {
-      setError('A senha precisa de ao menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('A senha precisa de ao menos 8 caracteres.')
       return
     }
     create.mutate(
@@ -358,7 +358,7 @@ function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="off"
-            placeholder="Mín. 6 caracteres"
+            placeholder="Mín. 8 caracteres"
             className={field}
           />
           <p className="mt-1.5 text-[12.5px] text-text-muted">

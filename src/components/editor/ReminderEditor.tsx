@@ -21,6 +21,7 @@ export function ReminderEditor() {
   const draft = useAppStore((s) => s.draft)
   const patch = useAppStore((s) => s.patchDraft)
   const close = useAppStore((s) => s.closeEditor)
+  const finish = useAppStore((s) => s.finishEditor)
   const setTab = useAppStore((s) => s.setTab)
   const showToast = useAppStore((s) => s.showToast)
 
@@ -54,7 +55,7 @@ export function ReminderEditor() {
         showToast('Lembrete criado')
       }
       setTab('active')
-      close()
+      finish()
     } catch (e) {
       // Mantém o modal aberto e sinaliza o erro real — o rascunho não se perde.
       const msg = (e as { message?: string })?.message

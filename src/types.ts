@@ -568,3 +568,81 @@ export interface Settings {
   /** Nome do som escolhido (para exibir nos Ajustes). */
   alarmSoundName: string
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Meu Dia (doc 23, 0043) — ferramenta de teste, só master.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Item do dia: referência a uma nota / item de checklist, OU texto solto. */
+export interface DayItem {
+  id: string
+  userId: string
+  /** Data local 'YYYY-MM-DD'. */
+  day: string
+  noteId: string | null
+  checklistItemId: string | null
+  /** Texto do item solto (vazio quando é referência — o título vem da nota, que segue a RLS). */
+  text: string
+  /** Título resolvido pelo banco (null quando a nota não é visível para quem lê). */
+  label: string | null
+  isTop: boolean
+  done: boolean
+  position: number
+  /** 'HH:MM' (linha do tempo) ou null. */
+  startTime: string | null
+  durationMin: number | null
+}
+
+export interface NewDayItem {
+  day: string
+  noteId?: string | null
+  checklistItemId?: string | null
+  text?: string
+  isTop?: boolean
+  startTime?: string | null
+  durationMin?: number | null
+}
+
+export type DayItemPatch = Partial<Pick<DayItem, 'isTop' | 'done' | 'position' | 'startTime' | 'durationMin' | 'text' | 'day'>>
+
+/** Registro do dia (um por usuário e data). */
+export interface DayLog {
+  userId: string
+  day: string
+  intention: string
+  note: string
+  /** 1–5 (null = não marcado). */
+  mood: number | null
+  focusMinutes: number
+  plannedAt: string | null
+  closedAt: string | null
+  aiSummary: string
+}
+
+export type DayLogPatch = Partial<Omit<DayLog, 'userId' | 'day'>>
+
+export interface Habit {
+  id: string
+  title: string
+  position: number
+}
+
+export interface HabitCheck {
+  habitId: string
+  day: string
+}
+
+export interface WeekGoal {
+  id: string
+  /** Segunda-feira da semana, 'YYYY-MM-DD'. */
+  weekStart: string
+  text: string
+  done: boolean
+  position: number
+}
+
+/** Dia da equipe (visão do gerente). */
+export interface TeamDay {
+  items: DayItem[]
+  logs: DayLog[]
+}

@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   const userId = (body.userId ?? '').trim()
   const password = body.password ?? ''
   if (!userId) return json({ error: 'userId obrigatório' }, 400)
-  if (password.length < 6) return json({ error: 'a senha precisa de ao menos 6 caracteres' }, 400)
+  if (password.length < 8) return json({ error: 'a senha precisa de ao menos 8 caracteres' }, 400)
   if (userId === caller.user.id) return json({ error: 'use o fluxo normal para a sua própria senha' }, 400)
 
   // must_change_password: o master passa a conhecer esta senha, então a pessoa troca no próximo acesso.

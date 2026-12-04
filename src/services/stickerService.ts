@@ -1,8 +1,9 @@
+import { signStickers } from './dmService'
 import type { Sticker, StickerPack } from '@/types'
 import { hasSupabase, supabase } from './supabase'
 
 /**
- * Figurinhas (migração 0025). Cada usuário sobe as próprias imagens para o bucket público 'stickers'
+ * Figurinhas (migração 0025; bucket privado desde a 0045, lido por link assinado). Cada usuário sobe as próprias imagens para o bucket 'stickers'
  * (escrita isolada por pasta = auth.uid()) e as envia nas DMs. A UI nunca fala com o Supabase direto.
  */
 export interface StickerService {
@@ -48,8 +49,10 @@ class SupabaseStickerService implements StickerService {
     if (!id) throw new Error('Sem sessão.')
     return id
   }
-  private urlOf(path: string): string {
-    return this.sb().storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+  /** Bucket privado (0045): link assinado por 1 dia. */
+  private async urlOf(path: string): Promise<string> {
+    const urls = await signStickers(this.sb(), [path])
+    return urls.get(path) ?? ''
   }
 
   async listStickers(): Promise<Sticker[]> {
@@ -58,9 +61,11 @@ class SupabaseStickerService implements StickerService {
       .select('id, pack_id, path, last_used_at')
       .order('created_at', { ascending: false })
     if (error) throw error
-    return ((data ?? []) as StickerRow[]).map((r) => ({
+    const rows = (data ?? []) as StickerRow[]
+    const urls = await signStickers(this.sb(), rows.map((r) => r.path))
+    return rows.map((r) => ({
       id: r.id,
-      url: this.urlOf(r.path),
+      url: urls.get(r.path) ?? '',
       path: r.path,
       packId: r.pack_id,
       lastUsedAt: r.last_used_at,
@@ -104,11 +109,11 @@ class SupabaseStickerService implements StickerService {
       await this.sb().storage.from(BUCKET).remove([path])
       throw error
     }
-    return { id, url: this.urlOf(path), path, packId, lastUsedAt: null }
+    return { id, url: await this.urlOf(path), path, packId, lastUsedAt: null }
   }
 
   async saveExternalSticker(url: string): Promise<Sticker> {
-    // Baixa a imagem (o bucket é público) e re-sobe na MINHA pasta — fica independente do remetente.
+    // Baixa a imagem (link assinado que a conversa já tem) e re-sobe na MINHA pasta — fica independente do remetente.
     const res = await fetch(url)
     if (!res.ok) throw new Error('Não foi possível baixar a figurinha.')
     const blob = await res.blob()

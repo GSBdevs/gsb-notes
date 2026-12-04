@@ -25,15 +25,25 @@ export interface Release {
 /** Releases, do mais recente para o mais antigo. EDITE AQUI a cada atualização. */
 export const CHANGELOG: Release[] = [
 
-  // TODO (dono): confira `version` (igual ao package.json/tauri.conf.json) e a data antes de lançar.
+  // TODO (dono): confira `version`   (igual ao package.json/tauri.conf.json) e a data antes de lançar.
   {
-    version: '1.6.2',
-    date: '2026-11-05',
-    title: 'Acesso ao app e Logística',
+    version: '1.8.1',
+    date: '2026-11-30',
+    title: 'Atualizações de Segurança e melhorias de desempenho',
     changes: [
-      'Novos acessos agora são criados pelo administrador',
-      'Quem recebe uma senha do administrador cria uma senha própria ao entrar',
-      'Na Logística, a opção Não feito agora se chama Não Feito / Retorno',
+      'Atualizações de segurança',
+      'Caso aperte em cancelar no lembrete ou tarefa, o racunho do que foi feito fica salvo',
+      'Otimizações de desempenho',
+    ],
+  },
+
+  {
+    version: '1.7.0',
+    date: '2026-11-05',
+    title: 'Nova aba: Logística',
+    changes: [
+      'Criação de card de rotas personalizados',
+      'Melhor visualização de rotas para tecnicos',
     ],
   },
 
@@ -43,7 +53,6 @@ export const CHANGELOG: Release[] = [
     title: 'Nova aba: Logística',
     changes: [
       'Criação de card de rotas personalizados',
-      'Melhor visualização de rotas para tecnicos',
     ],
   },
 
