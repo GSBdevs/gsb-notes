@@ -97,6 +97,8 @@ export interface ChecklistItem {
 
 /** Compartilhamento de um lembrete com uma pessoa. */
 export interface Share {
+  /** Id da linha no banco: liga o aviso de "compartilhamento removido" à nota certa. */
+  id?: string
   userId: string
   initials: string
   name: string
@@ -439,6 +441,7 @@ export type NotificationType =
   | 'checklist_item_assigned'
   | 'contact_invite'
   | 'contact_accepted'
+  | 'group_contact_added'
 
 /** Notificação recebida pelo usuário (sino da topbar). */
 export interface AppNotification {
@@ -645,4 +648,51 @@ export interface WeekGoal {
 export interface TeamDay {
   items: DayItem[]
   logs: DayLog[]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Grupos (doc 24, 0048) — ferramenta de teste, só master.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type OrgRole = 'member' | 'manager'
+
+export interface OrgMember {
+  userId: string
+  name: string
+  color: string
+  avatarUrl?: string | null
+  role: OrgRole
+}
+
+export interface Org {
+  id: string
+  name: string
+  color: string
+  autoContacts: boolean
+  /** Posso gerenciar (master/admin ou gestor deste grupo)? */
+  canManage: boolean
+  /** Faço parte deste grupo? (admin pode gerenciar sem ser membro) */
+  iAmMember: boolean
+  members: OrgMember[]
+}
+
+/** Colega de um dos meus grupos (tela Pessoas). */
+export interface OrgPeer {
+  orgId: string
+  orgName: string
+  orgColor: string
+  userId: string
+  name: string
+  color: string
+  avatarUrl?: string | null
+  role: OrgRole
+  isContact: boolean
+}
+
+/** Pessoa que pode entrar num grupo (lista para o gestor/admin escolher). */
+export interface OrgCandidate {
+  userId: string
+  name: string
+  color: string
+  avatarUrl?: string | null
 }

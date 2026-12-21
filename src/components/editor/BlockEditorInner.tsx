@@ -15,6 +15,7 @@ import { canEditReminder } from '@/lib/reminders'
 import { CARD_COLORS } from '@/lib/constants'
 import { SharePicker } from '@/components/editor/SharePicker'
 import { Icon } from '@/components/ui/Icon'
+import { pullNotes } from '@/lib/notesSync'
 
 // UI do editor em pt-BR (dicionário do BlockNote); placeholder do bloco vazio conforme pedido.
 const dictionary = {
@@ -124,7 +125,7 @@ export default function BlockEditorInner({ block, onClose }: { block: Reminder; 
     const next = !locked
     save.mutate(
       { id: block.id, patch: { locked: next } },
-      { onSettled: () => qc.invalidateQueries({ queryKey: ['reminders'] }) },
+      { onSettled: () => void pullNotes(qc, [block.id]) },
     )
     showToast(next ? 'Bloco em somente-leitura' : 'Bloco liberado para edição')
   }
@@ -145,14 +146,12 @@ export default function BlockEditorInner({ block, onClose }: { block: Reminder; 
     clearTimeout(contentTimer.current)
     clearTimeout(sharesTimer.current)
     // Invalida SÓ depois do save assentar (senão o refetch corre com saves pendentes — ex.: cor —
-    // e relê valor antigo, sobrescrevendo o cache/otimista). Sem edição, invalida direto.
+    // e relê valor antigo, sobrescrevendo o cache/otimista). Sem edição, não há o que reler.
     if (canEdit) {
       save.mutate(
         { id: block.id, patch: { title, content: editor.document } },
-        { onSettled: () => qc.invalidateQueries({ queryKey: ['reminders'] }) },
+        { onSettled: () => void pullNotes(qc, [block.id]) },
       )
-    } else {
-      qc.invalidateQueries({ queryKey: ['reminders'] })
     }
     onClose()
   }

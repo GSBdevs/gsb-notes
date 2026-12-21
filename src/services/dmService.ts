@@ -20,6 +20,8 @@ export async function signStickers(sb: SupabaseClient, paths: string[]): Promise
 export interface DmService {
   /** Inbox: minhas conversas, mais recente primeiro (com prévia + não-lidas). */
   listConversations(): Promise<DmConversation[]>
+  /** Horário da última mensagem entre as minhas conversas (checagem leve; null = nenhuma). */
+  latestMessageAt(): Promise<string | null>
   /** Abre/começa a conversa com alguém; devolve o id da conversa. */
   getOrCreateConversation(peerId: string): Promise<string>
   /** Mensagens de uma conversa, em ordem cronológica. */
@@ -73,8 +75,18 @@ class SupabaseDmService implements DmService {
     return supabase
   }
   private async uid(): Promise<string | null> {
-    const { data } = await this.sb().auth.getUser()
-    return data.user?.id ?? null
+    const { data } = await this.sb().auth.getSession() // sessão local: sem chamada de rede
+    return data.session?.user.id ?? null
+  }
+
+  async latestMessageAt(): Promise<string | null> {
+    const { data, error } = await this.sb()
+      .from('dm_conversations')
+      .select('last_message_at')
+      .order('last_message_at', { ascending: false })
+      .limit(1)
+    if (error) throw error
+    return ((data ?? []) as { last_message_at: string | null }[])[0]?.last_message_at ?? null
   }
 
   async listConversations(): Promise<DmConversation[]> {
@@ -181,6 +193,9 @@ class SupabaseDmService implements DmService {
 class MockDmService implements DmService {
   async listConversations(): Promise<DmConversation[]> {
     return []
+  }
+  async latestMessageAt(): Promise<string | null> {
+    return null
   }
   async getOrCreateConversation(): Promise<string> {
     return ''

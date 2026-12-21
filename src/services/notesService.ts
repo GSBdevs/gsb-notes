@@ -11,6 +11,8 @@ import { SupabaseNotesService } from './supabaseNotesService'
  */
 export interface NotesService {
   listReminders(): Promise<Reminder[]>
+  /** Só estas notas (as que não existem mais ou não posso ver não voltam). Economiza egress (doc 25). */
+  listRemindersByIds(ids: string[]): Promise<Reminder[]>
   createReminder(draft: ReminderDraft): Promise<Reminder>
   updateReminder(id: string, draft: ReminderDraft): Promise<Reminder>
   setStatus(id: string, status: Reminder['status']): Promise<void>
@@ -164,6 +166,11 @@ class MockNotesService implements NotesService {
   async listReminders() {
     await delay()
     return this.reminders.map((r) => ({ ...r }))
+  }
+
+  async listRemindersByIds(ids: string[]) {
+    await delay()
+    return this.reminders.filter((r) => ids.includes(r.id)).map((r) => ({ ...r }))
   }
 
   async createReminder(draft: ReminderDraft) {

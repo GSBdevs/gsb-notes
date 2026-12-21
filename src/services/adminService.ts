@@ -15,7 +15,7 @@ export interface AdminService {
   /** Define uma nova senha para um usuário (Edge Function; só o master). */
   resetPassword(userId: string, password: string): Promise<void>
   /** Cria um usuário que já consegue entrar (Edge Function; só o master). */
-  createUser(input: NewUserInput): Promise<void>
+  createUser(input: NewUserInput): Promise<string | null>
   /** Bloqueia ou libera o acesso de um usuário (Edge Function; só o master). */
   setBlocked(userId: string, blocked: boolean): Promise<void>
   /** Notas de um usuário para o master visualizar (read-only). */
@@ -44,8 +44,8 @@ interface AdminNoteRow {
 }
 
 /** Chama a Edge Function admin-users e devolve a mensagem real de erro (não o "non-2xx" genérico). */
-async function invokeAdminUsers(body: Record<string, unknown>): Promise<void> {
-  if (!supabase) return
+async function invokeAdminUsers(body: Record<string, unknown>): Promise<{ userId?: string } | null> {
+  if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('admin-users', { body })
   if (error) {
     const response = (error as { context?: Response }).context
@@ -55,8 +55,9 @@ async function invokeAdminUsers(body: Record<string, unknown>): Promise<void> {
       .catch(() => undefined)
     throw new Error(detail ?? 'Não foi possível concluir. Verifique se a função admin-users foi publicada.')
   }
-  const res = data as { ok?: boolean; error?: string } | null
+  const res = data as { ok?: boolean; error?: string; userId?: string } | null
   if (res?.error) throw new Error(res.error)
+  return res
 }
 
 class SupabaseAdminService implements AdminService {
@@ -100,8 +101,10 @@ class SupabaseAdminService implements AdminService {
     if (res?.error) throw new Error(res.error)
   }
 
-  async createUser(input: NewUserInput): Promise<void> {
-    await invokeAdminUsers({ action: 'create', ...input })
+  /** Devolve o id da conta criada (para já colocar a pessoa em grupos). */
+  async createUser(input: NewUserInput): Promise<string | null> {
+    const res = await invokeAdminUsers({ action: 'create', ...input })
+    return res?.userId ?? null
   }
 
   async setBlocked(userId: string, blocked: boolean): Promise<void> {
@@ -143,11 +146,12 @@ class MockAdminService implements AdminService {
   }
   async setRole(): Promise<void> {}
   async resetPassword(): Promise<void> {}
-  async createUser(input: NewUserInput): Promise<void> {
+  async createUser(input: NewUserInput): Promise<string | null> {
+    const userId = crypto.randomUUID()
     this.users = [
       ...this.users,
       {
-        userId: crypto.randomUUID(),
+        userId,
         name: input.name,
         email: input.email,
         color: '#FACC15',
@@ -155,6 +159,7 @@ class MockAdminService implements AdminService {
         blocked: false,
       },
     ]
+    return userId
   }
   async setBlocked(userId: string, blocked: boolean): Promise<void> {
     this.users = this.users.map((u) => (u.userId === userId ? { ...u, blocked } : u))

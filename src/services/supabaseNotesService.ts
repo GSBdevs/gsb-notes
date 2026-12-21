@@ -35,9 +35,10 @@ function sb() {
 }
 
 async function uid(): Promise<string> {
-  const { data } = await sb().auth.getUser()
-  if (!data.user) throw new Error('Sem sessão ativa.')
-  return data.user.id
+  // Sessão local (getUser faz uma chamada de rede a cada uso). Quem autoriza é a RLS, com o JWT.
+  const { data } = await sb().auth.getSession()
+  if (!data.session) throw new Error('Sem sessão ativa.')
+  return data.session.user.id
 }
 
 // ── Mapeamento DB ↔ domínio ──────────────────────────────────────────────────
@@ -48,7 +49,7 @@ const NOTE_COLS =
   'id, owner_id, workspace_id, kind, style, title, body, color, priority, pinned, remind_at, recurrence, status, tags, content, created_at, completed_at, ' +
   // Perfil do DONO — desambigua a FK (há vários caminhos notes↔profiles via shares/reads/etc.).
   'profiles!notes_owner_id_fkey(display_name, avatar_color, avatar_url), ' +
-  'note_shares(shared_with, permission, profiles(display_name, avatar_color, avatar_url)), ' +
+  'note_shares(id, shared_with, permission, profiles(display_name, avatar_color, avatar_url)), ' +
   'note_reads(user_id, seen_at, response, responded_at), ' +
   // Checklist da tarefa (0016): itens + quem concluiu (done_by) + responsável (assignee, #7).
   'note_checklist_items(id, position, text, done, failed, done_at, done_by, ' +
@@ -61,6 +62,7 @@ interface ProfileEmbed {
   avatar_url?: string | null
 }
 interface ShareRow {
+  id?: string
   shared_with: string
   permission: string
   profiles: ProfileEmbed | ProfileEmbed[] | null
@@ -189,6 +191,7 @@ function toShare(row: ShareRow): Share {
   const p = embed(row.profiles)
   const name = p?.display_name ?? 'Usuário'
   return {
+    id: row.id,
     userId: row.shared_with,
     name,
     initials: initialsFromName(name),
@@ -369,6 +372,14 @@ export class SupabaseNotesService implements NotesService {
       .from('notes')
       .select(NOTE_COLS)
       .order('created_at', { ascending: false })
+    if (error) throw error
+    return ((data ?? []) as unknown as NoteRow[]).map((row) => rowToReminder(row, me))
+  }
+
+  async listRemindersByIds(ids: string[]): Promise<Reminder[]> {
+    if (ids.length === 0) return []
+    const me = await uid()
+    const { data, error } = await sb().from('notes').select(NOTE_COLS).in('id', ids)
     if (error) throw error
     return ((data ?? []) as unknown as NoteRow[]).map((row) => rowToReminder(row, me))
   }

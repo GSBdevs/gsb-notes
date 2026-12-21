@@ -13,6 +13,7 @@ export const TYPE_ICON: Record<NotificationType, string> = {
   checklist_item_assigned: 'user-plus',
   contact_invite: 'user-plus',
   contact_accepted: 'users',
+  group_contact_added: 'users',
 }
 
 interface Props {

@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { dropNote, pullNotes } from '@/lib/notesSync'
 import { notesService } from '@/services/notesService'
 import { useAppStore } from '@/store/useAppStore'
 import { GENERAL_SCOPE_ID } from '@/lib/constants'
 import type { Share } from '@/types'
-
-const REMINDERS = ['reminders'] as const
 
 /** Cria um bloco vazio (no quadro ativo) e já abre o editor em cima dele. */
 export function useCreateBlock() {
@@ -16,7 +15,7 @@ export function useCreateBlock() {
   return useMutation({
     mutationFn: () => notesService.createBlock(targetWorkspace),
     onSuccess: (block) => {
-      qc.invalidateQueries({ queryKey: REMINDERS })
+      void pullNotes(qc, [block.id])
       openBlock(block.id)
     },
   })
@@ -35,7 +34,7 @@ export function useDeleteBlock() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => notesService.deleteNote(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSuccess: (_d, id) => dropNote(qc, id),
   })
 }
 
@@ -44,8 +43,8 @@ export function useSetBlockShares() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, shares }: { id: string; shares: Share[] }) => notesService.setNoteShares(id, shares),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: REMINDERS })
+    onSettled: (_d, _e, { id }) => {
+      void pullNotes(qc, [id])
       qc.invalidateQueries({ queryKey: ['people'] })
     },
   })
