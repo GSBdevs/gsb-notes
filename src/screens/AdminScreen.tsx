@@ -13,6 +13,7 @@ import {
 } from '@/hooks/useAdmin'
 import { Avatar } from '@/components/ui/primitives'
 import { Modal } from '@/components/ui/Modal'
+import { useAddOrgMembers, useOrgs } from '@/hooks/useOrgs'
 import { Icon } from '@/components/ui/Icon'
 
 /**
@@ -224,8 +225,8 @@ function ResetPasswordModal({
 
   const submit = () => {
     setError(null)
-    if (password.length < 6) {
-      setError('A senha precisa de ao menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('A senha precisa de ao menos 8 caracteres.')
       return
     }
     reset.mutate(
@@ -269,7 +270,7 @@ function ResetPasswordModal({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !reset.isPending && submit()}
-          placeholder="Nova senha (mín. 6 caracteres)"
+          placeholder="Nova senha (mín. 8 caracteres)"
           className="h-11 w-full rounded-md border border-border bg-bg-base px-3.5 text-sm text-text-primary outline-none focus:border-accent"
         />
         {error && (
@@ -285,6 +286,10 @@ function ResetPasswordModal({
 
 function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const create = useCreateUser()
+  // Grupos (doc 24, teste): a pessoa já nasce nos grupos escolhidos.
+  const { data: orgs = [] } = useOrgs(true)
+  const addToOrgs = useAddOrgMembers()
+  const [orgIds, setOrgIds] = useState<string[]>([])
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -297,13 +302,26 @@ function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
       setError('Preencha o nome e o e-mail.')
       return
     }
-    if (password.length < 6) {
-      setError('A senha precisa de ao menos 6 caracteres.')
+    if (password.length < 8) {
+      setError('A senha precisa de ao menos 8 caracteres.')
       return
     }
     create.mutate(
       { name: name.trim(), email: email.trim(), password, role },
-      { onSuccess: onDone, onError: (e) => setError(e instanceof Error ? e.message : 'Falha ao criar.') },
+      {
+        onSuccess: async (userId) => {
+          if (userId && orgIds.length) {
+            try {
+              for (const orgId of orgIds) await addToOrgs.mutateAsync({ orgId, userIds: [userId] })
+            } catch {
+              setError('Usuário criado, mas não deu para colocar nos grupos. Faça isso em Pessoas → Grupos.')
+              return
+            }
+          }
+          onDone()
+        },
+        onError: (e) => setError(e instanceof Error ? e.message : 'Falha ao criar.'),
+      },
     )
   }
 
@@ -358,7 +376,7 @@ function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="off"
-            placeholder="Mín. 6 caracteres"
+            placeholder="Mín. 8 caracteres"
             className={field}
           />
           <p className="mt-1.5 text-[12.5px] text-text-muted">
@@ -383,6 +401,30 @@ function NewUserModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
             ))}
           </div>
         </div>
+        {orgs.length > 0 && (
+          <div>
+            <label className={label}>Grupos</label>
+            <div className="flex flex-wrap gap-2">
+              {orgs.map((o) => {
+                const on = orgIds.includes(o.id)
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setOrgIds((ids) => (on ? ids.filter((x) => x !== o.id) : [...ids, o.id]))}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold transition-colors ${
+                      on ? 'border-accent bg-accent-surface text-accent-ink' : 'border-border-strong text-text-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {on && <Icon name="check" size={12} strokeWidth={3} />}
+                    {o.name}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
         {error && (
           <div className="flex items-start gap-2 rounded-md border border-[#ef444480] bg-[#ef44441a] px-3 py-2.5 text-[13px] font-medium text-danger">
             <Icon name="alert-triangle" size={15} className="mt-px flex-none" />

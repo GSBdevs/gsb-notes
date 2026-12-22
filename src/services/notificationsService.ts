@@ -5,6 +5,8 @@ import { hasSupabase, supabase } from './supabase'
 /** Caixa de notificações do usuário (sino da topbar). Ver migração 0014. */
 export interface NotificationsService {
   list(): Promise<AppNotification[]>
+  /** Id da mais recente (checagem leve em 2º plano; null = nenhuma). */
+  latestId(): Promise<string | null>
   markRead(id: string): Promise<void>
   markAllRead(): Promise<void>
   /** Mescla campos em `data` (ex.: desfecho de um convite: aceito/recusado). */
@@ -74,6 +76,16 @@ class SupabaseNotificationsService implements NotificationsService {
     return ((data ?? []) as unknown as NotificationRow[]).map(toNotification)
   }
 
+  async latestId(): Promise<string | null> {
+    const { data, error } = await this.sb()
+      .from('notifications')
+      .select('id')
+      .order('created_at', { ascending: false })
+      .limit(1)
+    if (error) throw error
+    return ((data ?? []) as { id: string }[])[0]?.id ?? null
+  }
+
   async markRead(id: string): Promise<void> {
     const { error } = await this.sb()
       .from('notifications')
@@ -103,6 +115,9 @@ class SupabaseNotificationsService implements NotificationsService {
 class MockNotificationsService implements NotificationsService {
   async list(): Promise<AppNotification[]> {
     return []
+  }
+  async latestId(): Promise<string | null> {
+    return null
   }
   async markRead(): Promise<void> {}
   async markAllRead(): Promise<void> {}

@@ -21,6 +21,8 @@ export function useAuthSession() {
   useEffect(() => {
     if (!supabase) return
     let active = true
+    // undefined = ainda não sei; null = deslogado.
+    let lastUserId: string | null | undefined
 
     const hydrateProfile = async (userId: string) => {
       const { data } = await supabase!
@@ -36,12 +38,25 @@ export function useAuthSession() {
       })
     }
 
+    /**
+     * Só reage quando a CONTA muda. O supabase-js emite SIGNED_IN toda vez que a janela volta a ficar
+     * visível e TOKEN_REFRESHED a cada hora; recarregar tudo nesses casos estourava o egress (doc 25).
+     */
+    const onUser = (id: string | null) => {
+      if (id === lastUserId) return
+      const switched = lastUserId !== undefined
+      lastUserId = id
+      if (id) void hydrateProfile(id)
+      // Troca de conta/logout: descarta dados em cache do usuário anterior.
+      if (switched) void qc.invalidateQueries()
+    }
+
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return
       setAuthed(!!data.session)
       setUserId(data.session?.user.id ?? null)
       setMustChangePassword(!!data.session?.user.user_metadata?.must_change_password)
-      if (data.session) void hydrateProfile(data.session.user.id)
+      onUser(data.session?.user.id ?? null)
     })
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -49,9 +64,7 @@ export function useAuthSession() {
       setAuthed(!!session)
       setUserId(session?.user.id ?? null)
       setMustChangePassword(!!session?.user.user_metadata?.must_change_password)
-      if (session) void hydrateProfile(session.user.id)
-      // Troca de conta/logout: descarta dados em cache do usuário anterior.
-      qc.invalidateQueries()
+      onUser(session?.user.id ?? null)
     })
 
     return () => {

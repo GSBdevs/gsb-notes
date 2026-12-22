@@ -1,8 +1,15 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { isRoute, NOTES_KEY, noteIdOfItem, pullNotes } from '@/lib/notesSync'
 import { notesService } from '@/services/notesService'
 import type { Reminder } from '@/types'
 
-const REMINDERS = ['reminders'] as const
+const REMINDERS = NOTES_KEY
+
+/** Atualiza só a tarefa dona do item. */
+const pullItemNote = (qc: QueryClient, itemId: string) => {
+  const noteId = noteIdOfItem(qc, itemId)
+  return noteId ? pullNotes(qc, [noteId], true) : qc.invalidateQueries({ queryKey: REMINDERS })
+}
 
 /** Adiciona um item ao fim da checklist de uma tarefa (só quem edita). */
 export function useAddChecklistItem() {
@@ -10,7 +17,7 @@ export function useAddChecklistItem() {
   return useMutation({
     mutationFn: ({ noteId, text }: { noteId: string; text: string }) =>
       notesService.addChecklistItem(noteId, text),
-    onSuccess: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSuccess: (_d, { noteId }) => pullNotes(qc, [noteId], true),
   })
 }
 
@@ -19,7 +26,7 @@ export function useRenameChecklistItem() {
   return useMutation({
     mutationFn: ({ itemId, text }: { itemId: string; text: string }) =>
       notesService.renameChecklistItem(itemId, text),
-    onSuccess: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSuccess: (_d, { itemId }) => pullItemNote(qc, itemId),
   })
 }
 
@@ -27,7 +34,7 @@ export function useRemoveChecklistItem() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (itemId: string) => notesService.removeChecklistItem(itemId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSuccess: (_d, itemId) => pullItemNote(qc, itemId),
   })
 }
 
@@ -37,7 +44,7 @@ export function useAssignChecklistItem() {
   return useMutation({
     mutationFn: ({ itemId, userId }: { itemId: string; userId: string | null }) =>
       notesService.assignChecklistItem(itemId, userId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSuccess: (_d, { itemId }) => pullItemNote(qc, itemId),
   })
 }
 
@@ -65,7 +72,7 @@ export function useReorderChecklist() {
       const prev = (ctx as { prev?: Reminder[] } | undefined)?.prev
       if (prev) qc.setQueryData(REMINDERS, prev)
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: REMINDERS }),
+    onSettled: (_d, _e, { noteId }) => pullNotes(qc, [noteId], true),
   })
 }
 
@@ -93,10 +100,16 @@ export function useToggleChecklistItem() {
       const prev = (ctx as { prev?: Reminder[] } | undefined)?.prev
       if (prev) qc.setQueryData(REMINDERS, prev)
     },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: REMINDERS })
+    onSettled: async (_d, _e, { itemId }) => {
+      const noteId = noteIdOfItem(qc, itemId)
+      const route = isRoute(qc, noteId)
+      await pullItemNote(qc, itemId)
+      if (!route) return
       // Logística: concluir a Rota do dia dispara a virada (vagas mudam) — atualiza já, sem esperar o realtime.
       qc.invalidateQueries({ queryKey: ['logistics-routes'] })
+      // A virada mexe em OUTRAS notas (a Pré-Rota vira a Rota do dia): aí vale a lista inteira.
+      const now = qc.getQueryData<Reminder[]>(REMINDERS)?.find((r) => r.id === noteId)
+      if (!now || now.status === 'archived') void qc.invalidateQueries({ queryKey: REMINDERS })
     },
   })
 }

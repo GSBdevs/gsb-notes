@@ -1,6 +1,17 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DmConversation, DmMessage, NoteKind } from '@/types'
 import { initialsFromName } from '@/lib/constants'
 import { hasSupabase, supabase } from './supabase'
+
+/** Links assinados das figurinhas (bucket privado, 0045). Caminho sem permissão fica sem link. */
+export async function signStickers(sb: SupabaseClient, paths: string[]): Promise<Map<string, string>> {
+  const unique = [...new Set(paths)]
+  const out = new Map<string, string>()
+  if (unique.length === 0) return out
+  const { data } = await sb.storage.from('stickers').createSignedUrls(unique, 60 * 60 * 24)
+  for (const d of data ?? []) if (d.path && d.signedUrl) out.set(d.path, d.signedUrl)
+  return out
+}
 
 /**
  * Mensagens diretas (DM) 1:1. A UI nunca fala com o Supabase direto — passa por aqui (mock ↔ Supabase,
@@ -9,6 +20,8 @@ import { hasSupabase, supabase } from './supabase'
 export interface DmService {
   /** Inbox: minhas conversas, mais recente primeiro (com prévia + não-lidas). */
   listConversations(): Promise<DmConversation[]>
+  /** Horário da última mensagem entre as minhas conversas (checagem leve; null = nenhuma). */
+  latestMessageAt(): Promise<string | null>
   /** Abre/começa a conversa com alguém; devolve o id da conversa. */
   getOrCreateConversation(peerId: string): Promise<string>
   /** Mensagens de uma conversa, em ordem cronológica. */
@@ -62,8 +75,18 @@ class SupabaseDmService implements DmService {
     return supabase
   }
   private async uid(): Promise<string | null> {
-    const { data } = await this.sb().auth.getUser()
-    return data.user?.id ?? null
+    const { data } = await this.sb().auth.getSession() // sessão local: sem chamada de rede
+    return data.session?.user.id ?? null
+  }
+
+  async latestMessageAt(): Promise<string | null> {
+    const { data, error } = await this.sb()
+      .from('dm_conversations')
+      .select('last_message_at')
+      .order('last_message_at', { ascending: false })
+      .limit(1)
+    if (error) throw error
+    return ((data ?? []) as { last_message_at: string | null }[])[0]?.last_message_at ?? null
   }
 
   async listConversations(): Promise<DmConversation[]> {
@@ -101,7 +124,10 @@ class SupabaseDmService implements DmService {
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
     if (error) throw error
-    return ((data ?? []) as MessageRow[]).map((m) => ({
+    const rows = (data ?? []) as MessageRow[]
+    // Figurinhas: bucket privado (0045) → link assinado, em lote, válido por 1 dia.
+    const stickerUrls = await signStickers(this.sb(), rows.map((m) => m.sticker_path).filter(Boolean) as string[])
+    return rows.map((m) => ({
       id: m.id,
       conversationId: m.conversation_id,
       senderId: m.sender_id,
@@ -113,9 +139,7 @@ class SupabaseDmService implements DmService {
         m.ref_note_id || m.ref_kind
           ? { noteId: m.ref_note_id, kind: (m.ref_kind ?? 'reminder') as NoteKind, title: m.ref_title ?? '' }
           : null,
-      stickerUrl: m.sticker_path
-        ? this.sb().storage.from('stickers').getPublicUrl(m.sticker_path).data.publicUrl
-        : null,
+      stickerUrl: m.sticker_path ? (stickerUrls.get(m.sticker_path) ?? null) : null,
       createdAt: m.created_at,
     }))
   }
@@ -169,6 +193,9 @@ class SupabaseDmService implements DmService {
 class MockDmService implements DmService {
   async listConversations(): Promise<DmConversation[]> {
     return []
+  }
+  async latestMessageAt(): Promise<string | null> {
+    return null
   }
   async getOrCreateConversation(): Promise<string> {
     return ''

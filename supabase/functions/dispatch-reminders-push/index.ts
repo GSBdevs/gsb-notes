@@ -16,7 +16,7 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') ?? ''
 const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') ?? ''
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@example.com'
-const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '' // opcional: protege o endpoint
+const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '' // obrigatório: protege o endpoint
 
 if (VAPID_PUBLIC && VAPID_PRIVATE) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
@@ -43,7 +43,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 Deno.serve(async (req) => {
-  if (CRON_SECRET && req.headers.get('x-cron-secret') !== CRON_SECRET) {
+  // Fecha por padrão (doc 12 §10): sem JWT e sem segredo, o endpoint ficaria aberto a qualquer um.
+  if (!CRON_SECRET || req.headers.get('x-cron-secret') !== CRON_SECRET) {
     return json({ error: 'unauthorized' }, 401)
   }
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) {

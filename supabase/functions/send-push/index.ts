@@ -223,7 +223,9 @@ async function resolveTarget(table: string, rec: Record<string, unknown>): Promi
 }
 
 Deno.serve(async (req) => {
-  if (PUSH_SECRET && req.headers.get('x-push-secret') !== PUSH_SECRET) {
+  // Fecha por padrão (doc 12 §10): a função roda sem verificação de JWT, então sem o segredo
+  // qualquer um com a URL poderia mandar push para qualquer aparelho.
+  if (!PUSH_SECRET || req.headers.get('x-push-secret') !== PUSH_SECRET) {
     return json({ error: 'unauthorized' }, 401)
   }
   if (!SA) {

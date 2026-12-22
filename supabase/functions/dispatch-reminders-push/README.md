@@ -30,6 +30,9 @@ supabase secrets set CRON_SECRET=<uma-string-aleatoria>
 `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já existem no ambiente da function — não precisa setar.
 
 ## 4. Agendar com pg_cron (SQL Editor)
+> **DESLIGADO na 0049 (21/12/2026):** falhava a cada minuto e o log encheu 87% do banco. Só religue
+> com o Web Push em uso, e confira em `cron.job_run_details` se as execuções dão `succeeded`.
+
 ```sql
 create extension if not exists pg_cron;
 create extension if not exists pg_net;

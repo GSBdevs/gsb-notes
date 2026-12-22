@@ -6,9 +6,13 @@ import { personIsOnline } from '@/lib/constants'
 import { hasSupabase } from '@/services/supabase'
 import { Avatar } from '@/components/ui/primitives'
 import { Icon } from '@/components/ui/Icon'
+import { useMyRole } from '@/hooks/useAdmin'
+import { GroupsSection } from '@/components/people/GroupsSection'
 
 export function PeopleScreen() {
   const { data: people = [] } = usePeople()
+  // Grupos (doc 24): ferramenta de teste — só o master vê enquanto não for liberado.
+  const { data: role } = useMyRole()
   const { data: invites = [] } = useContactInvites()
   const openPerson = useAppStore((s) => s.openPerson)
   const showToast = useAppStore((s) => s.showToast)
@@ -96,6 +100,8 @@ export function PeopleScreen() {
           </p>
         )}
       </div>
+
+      {role === 'master' && <GroupsSection isAdmin />}
 
       {/* Convites recebidos */}
       {incoming.length > 0 && (

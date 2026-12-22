@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAppStore } from '@/store/useAppStore'
 import { useCreateReminder, useDeleteReminder, useReminders, useSetStatus, useUpdateReminder } from '@/hooks/useReminders'
 import { useWorkspaces } from '@/hooks/useWorkspaces'
@@ -38,6 +38,10 @@ export function TaskEditor() {
   const draft = useAppStore((s) => s.taskDraft)
   const patch = useAppStore((s) => s.patchTask)
   const close = useAppStore((s) => s.closeTask)
+  const finish = useAppStore((s) => s.finishTask)
+  // No store (não useState): o item digitado sobrevive ao cancelar junto com o rascunho.
+  const itemInput = useAppStore((s) => s.taskItemInput)
+  const setItemInput = useAppStore((s) => s.setTaskItemInput)
   const showToast = useAppStore((s) => s.showToast)
 
   const create = useCreateReminder()
@@ -65,14 +69,7 @@ export function TaskEditor() {
   const delRoute = useDeleteRoute()
 
   const [error, setError] = useState<string | null>(null)
-  const [itemInput, setItemInput] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
-
-  // Limpa o campo de item ao (re)abrir — senão o texto digitado numa tarefa anterior reaparece na
-  // próxima (carry-over). O editor fica sempre montado, então o estado local persistiria sem isto.
-  useEffect(() => {
-    if (open) setItemInput('')
-  }, [open])
 
   if (!open) return null
 
@@ -129,7 +126,7 @@ export function TaskEditor() {
         await create.mutateAsync(toCreate)
         showToast('Tarefa criada')
       }
-      close()
+      finish()
     } catch (e) {
       const msg = (e as { message?: string })?.message
       setError(msg ? `Erro ao salvar: ${msg}` : 'Não foi possível salvar. Verifique a conexão.')

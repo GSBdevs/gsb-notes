@@ -13,7 +13,7 @@ interface SendInput {
   noteRef?: { id: string; kind: NoteKind; title: string } | null
 }
 
-/** Inbox de conversas (atualiza ao vivo via useRealtimeSync + polling de rede em 2º plano). */
+/** Inbox de conversas (ao vivo via useRealtimeSync, que também checa novidades em 2º plano). */
 export function useConversations() {
   const authed = useAppStore((s) => s.authed)
   return useQuery({
@@ -21,8 +21,6 @@ export function useConversations() {
     queryFn: () => dmService.listConversations(),
     enabled: authed,
     staleTime: 15_000,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: true,
   })
 }
 

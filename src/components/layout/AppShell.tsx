@@ -90,8 +90,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // oculto para os demais).
   // Logística (liberada para todos): na sidebar logo abaixo de Tarefas (NAV) e, no mobile, como 4º
   // destino da barra de baixo.
-  const navItems = myRole === 'master' ? [...NAV, ASSISTANT_NAV, ADMIN_NAV] : NAV
-  const mobileTabs = [...MOBILE_TABS, LOGISTICS_NAV]
+  // Meu Dia (doc 23, teste): para o master, a aba Hoje vira "Meu Dia" (mesma rota /hoje).
+  const asMeuDia = (n: NavItem): NavItem =>
+    myRole === 'master' && n.to === '/hoje' ? { ...n, label: 'Meu Dia', icon: 'sunrise' } : n
+  const navItems = (myRole === 'master' ? [...NAV, ASSISTANT_NAV, ADMIN_NAV] : NAV).map(asMeuDia)
+  const mobileTabs = [...MOBILE_TABS, LOGISTICS_NAV].map(asMeuDia)
 
   // Contagem de ativos por tipo, exibida na sidebar (Lembretes / Tarefas / Blocos).
   const all = reminders ?? []
@@ -103,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isMural = pathname === '/'
   const isTasks = pathname === '/tarefas'
   const isBlocos = pathname === '/blocos'
-  const title = TITLES[pathname] ?? 'SB Notas'
+  const title = myRole === 'master' && pathname === '/hoje' ? 'Meu Dia' : (TITLES[pathname] ?? 'SB Notas')
   // O botão de criar acompanha a tela: lembrete no mural, tarefa em /tarefas, bloco em /blocos.
   const createLabel = isBlocos ? 'Novo bloco' : isTasks ? 'Nova tarefa' : 'Novo lembrete'
   const createNew = () => (isBlocos ? createBlock.mutate() : isTasks ? openTask(null) : openEditor(null))

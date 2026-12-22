@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notesService } from '@/services/notesService'
+import { dropNote, fetchAllNotes, FULL_REFRESH_MS, isRoute, NOTES_KEY, pullNotes } from '@/lib/notesSync'
 import { byManualOrder, deriveStatus, formatRemindAt } from '@/lib/reminders'
 import type { Reminder, ReminderDraft, Status } from '@/types'
 
-const KEY = ['reminders'] as const
+const KEY = NOTES_KEY
 
 /** Lista completa de lembretes (dados do servidor via TanStack Query). */
 export function useReminders() {
   return useQuery({
     queryKey: KEY,
-    queryFn: () => notesService.listReminders(),
-    staleTime: 30_000,
+    queryFn: fetchAllNotes,
+    // As mudanças chegam nota a nota pelo tempo real: trocar de tela não baixa a lista de novo.
+    staleTime: FULL_REFRESH_MS,
   })
 }
 
@@ -31,7 +33,7 @@ export function useCreateReminder() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (draft: ReminderDraft) => notesService.createReminder(draft),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: (created) => pullNotes(qc, [created.id], true),
   })
 }
 
@@ -40,7 +42,7 @@ export function useUpdateReminder() {
   return useMutation({
     mutationFn: ({ id, draft }: { id: string; draft: ReminderDraft }) =>
       notesService.updateReminder(id, draft),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: (_d, { id }) => pullNotes(qc, [id], true),
   })
 }
 
@@ -49,7 +51,7 @@ export function useDeleteReminder() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => notesService.deleteNote(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSuccess: (_d, id) => dropNote(qc, id),
   })
 }
 
@@ -103,9 +105,13 @@ export function useSetStatus() {
       notesService.setStatus(id, status),
     onMutate: ({ id, status }) => applyOptimistic(qc, id, { status }),
     onError: (_e, _v, ctx) => rollback(qc, ctx),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: KEY })
-      qc.invalidateQueries({ queryKey: ['logistics-routes'] }) // virada do dia da Logística
+    onSettled: (_d, _e, { id, status }) => {
+      // Virada do dia da Logística: concluir uma rota mexe em OUTRAS notas (a Pré-Rota vira a do dia).
+      if (isRoute(qc, id)) {
+        qc.invalidateQueries({ queryKey: ['logistics-routes'] })
+        if (status === 'archived') return qc.invalidateQueries({ queryKey: KEY })
+      }
+      return pullNotes(qc, [id], true)
     },
   })
 }
@@ -133,7 +139,7 @@ export function useSetRemindAt() {
       return { prev }
     },
     onError: (_e, _v, ctx) => rollback(qc, ctx),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: (_d, _e, { id }) => pullNotes(qc, [id], true),
   })
 }
 
@@ -144,7 +150,7 @@ export function useReorderNote() {
     mutationFn: ({ id, order }: { id: string; order: number }) => notesService.setNoteOrder(id, order),
     onMutate: ({ id, order }) => applyOptimistic(qc, id, { order }),
     onError: (_e, _v, ctx) => rollback(qc, ctx),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: (_d, _e, { id }) => pullNotes(qc, [id], true),
   })
 }
 
@@ -156,6 +162,6 @@ export function useTogglePin() {
       notesService.updateReminder(r.id, toDraft({ ...r, pinned: !r.pinned })),
     onMutate: (r) => applyOptimistic(qc, r.id, { pinned: !r.pinned }),
     onError: (_e, _v, ctx) => rollback(qc, ctx),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: (_d, _e, r) => pullNotes(qc, [r.id], true),
   })
 }

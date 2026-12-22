@@ -11,6 +11,8 @@ import { SupabaseNotesService } from './supabaseNotesService'
  */
 export interface NotesService {
   listReminders(): Promise<Reminder[]>
+  /** Só estas notas (as que não existem mais ou não posso ver não voltam). Economiza egress (doc 25). */
+  listRemindersByIds(ids: string[]): Promise<Reminder[]>
   createReminder(draft: ReminderDraft): Promise<Reminder>
   updateReminder(id: string, draft: ReminderDraft): Promise<Reminder>
   setStatus(id: string, status: Reminder['status']): Promise<void>
@@ -164,6 +166,11 @@ class MockNotesService implements NotesService {
   async listReminders() {
     await delay()
     return this.reminders.map((r) => ({ ...r }))
+  }
+
+  async listRemindersByIds(ids: string[]) {
+    await delay()
+    return this.reminders.filter((r) => ids.includes(r.id)).map((r) => ({ ...r }))
   }
 
   async createReminder(draft: ReminderDraft) {
@@ -809,27 +816,28 @@ class MockNotesService implements NotesService {
   private logisticsCycle(noteId: string) {
     const meta = this.logistics.routes[noteId]
     if (!meta || meta.slot !== 'rota') return
-    // Card extra: só vai para Concluídos (✗ ficam no histórico), sem Pré-Rota.
-    if (meta.boardId || !meta.city) {
-      meta.slot = 'concluida'
-      this.persistLogistics()
-      return
-    }
-    const city = meta.city
+    // Cidade ou card extra (0047): o mesmo ciclo — ✗ vão para a Pré-Rota, que vira a Rota do dia.
+    const city = meta.city ?? null
+    const boardId = meta.boardId ?? null
+    const samePlace = (m: { city: City | null; boardId?: string | null }) =>
+      boardId ? m.boardId === boardId : !m.boardId && m.city === city
     const route = this.reminders.find((r) => r.id === noteId)
     if (!route) return
     const failed = route.checklist.filter((c) => c.done && c.failed)
     let preId = Object.keys(this.logistics.routes).find(
-      (id) => this.logistics.routes[id].city === meta.city && this.logistics.routes[id].slot === 'pre_rota',
+      (id) => samePlace(this.logistics.routes[id]) && this.logistics.routes[id].slot === 'pre_rota',
     )
     if (failed.length) {
       if (!preId) {
         preId = newId()
+        const label = city
+          ? CITY_LABEL[city]
+          : ((this.logistics.boards ?? []).find((b) => b.id === boardId)?.name ?? 'Card')
         this.reminders = [
-          { ...route, id: preId, title: `Pré-Rota — ${CITY_LABEL[city]}`, body: '', status: 'active', checklist: [], completedAt: null, order: Date.now() },
+          { ...route, id: preId, title: `Pré-Rota — ${label}`, body: '', status: 'active', checklist: [], completedAt: null, order: Date.now() },
           ...this.reminders,
         ]
-        this.logistics.routes[preId] = { city, slot: 'pre_rota', technicianId: null }
+        this.logistics.routes[preId] = { city, boardId, slot: 'pre_rota', technicianId: null }
       }
       const target = preId
       this.reminders = this.reminders.map((r) =>
@@ -862,7 +870,7 @@ class MockNotesService implements NotesService {
   async deleteBoard(id: string) {
     await delay()
     for (const [noteId, m] of Object.entries(this.logistics.routes)) {
-      if (m.boardId === id && m.slot === 'rota') {
+      if (m.boardId === id && (m.slot === 'rota' || m.slot === 'pre_rota')) {
         this.reminders = this.reminders.filter((r) => r.id !== noteId)
         delete this.logistics.routes[noteId]
       }
