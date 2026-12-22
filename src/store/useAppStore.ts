@@ -437,7 +437,7 @@ export const useAppStore = create<AppState>()(
     set({ toast: null })
   },
 
-      settings: { alarm: true, ontop: true, sound: false, presence: true, reduce: false, autostart: false, push: false, accent: '#FACC15', scale: 1, theme: 'dark', autoSnooze: false, snoozeInterval: 10, alarmSoundUri: null, alarmSoundName: 'Padrão do sistema' },
+      settings: { alarm: true, ontop: true, sound: false, presence: true, reduce: false, autostart: false, accent: '#FACC15', scale: 1, theme: 'dark', autoSnooze: false, snoozeInterval: 10, alarmSoundUri: null, alarmSoundName: 'Padrão do sistema' },
       toggleSetting: (key) =>
         set((s) => ({ settings: { ...s.settings, [key]: !s.settings[key] } })),
       setSetting: (key, value) =>

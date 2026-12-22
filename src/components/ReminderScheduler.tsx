@@ -34,8 +34,8 @@ function writeLastActive() {
  * app esteve fora (fechado, ou aba em segundo plano com timers estrangulados) são recuperados
  * ao voltar. Escopo: últimas 24h. Entrega REAL a quem está a fim de reabrir.
  *
- * Ainda NÃO coberto: app 100% morto no único dispositivo (web/PWA) → exige Web Push
- * (VAPID + service worker); no desktop Tauri é raro (autostart + bandeja mantêm vivo).
+ * Não coberto: app 100% morto na web/PWA (o Web Push foi removido — o app não é hospedado na
+ * web). No Android o push vem do FCM (send-push); no Tauri, autostart + bandeja mantêm vivo.
  * Recorrência reagenda a próxima ocorrência ao disparar.
  */
 export function ReminderScheduler() {

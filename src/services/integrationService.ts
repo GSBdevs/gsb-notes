@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 /**
  * Integrações (Fase 4 — webhooks). A URL fica em profiles.webhook_url (migração 0013);
  * quem dispara os POSTs é um gatilho no banco (pg_net) quando um lembrete do usuário é
- * criado/concluído/disparado. Sem Supabase (mock), fica indisponível.
+ * criado ou concluído. Sem Supabase (mock), fica indisponível.
  */
 export const integrationService = {
   available: !!supabase,

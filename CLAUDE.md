@@ -1,78 +1,86 @@
 # SB Notas — instruções do projeto (para o Claude Code)
 
-> Este arquivo é carregado automaticamente. Leia junto: [`internal/HANDOFF.md`](internal/HANDOFF.md)
-> (estado da última sessão + próximos passos) e [`internal/docs/`](internal/docs/00-README.md)
-> (pesquisa, escopo, arquitetura). **Nota:** `internal/` é local (gitignored) — não vai para o GitHub.
+> Este arquivo é carregado automaticamente. `internal/` (HANDOFF + docs de pesquisa/escopo) é local e
+> gitignored — pode não existir na máquina/sessão atual. O estado real está no código, nas migrações
+> e no changelog (`src/data/changelog.ts`). Última revisão deste arquivo: **v1.9.1 (22/12/2026)**.
 
 ## O que é
-**SB Notas** — sistema de lembretes multiusuário. O usuário escreve lembretes próprios, que
-aparecem de forma **chamativa** na tela, são **customizáveis** por lembrete e podem ser
-**compartilhados em tempo real** com outras pessoas. Leve, rápido, expansível.
-Alvo: **Windows + Android + Web/PWA** (como o Notion). **iOS fora de escopo.**
-Identidade: dark preto/cinza com destaque **amarelo âmbar** (`#FACC15`).
+**SB Notas** — sistema de lembretes e tarefas multiusuário do GrupoSB. Lembretes aparecem de forma
+**chamativa** (overlay, alarme), são **customizáveis**, **compartilhados em tempo real** e organizados
+em quadros/pastas. Inclui tarefas com checklist, blocos (editor rico), mensagens diretas, aba
+**Logística** (rotas dos técnicos por cidade) e administração de usuários.
+Plataformas: **Windows (Tauri)** + **Android (Capacitor)**. Web/PWA existe, mas o app não é
+hospedado na web. **iOS fora de escopo.** Identidade: dark preto/cinza com destaque âmbar (`#FACC15`).
 
-## Stack (decidida — não reabrir sem motivo)
-- **Frontend (único p/ todas as plataformas):** React 18 + TypeScript + **Vite 5** + **Tailwind 3**
-  (dark-only) + **Zustand** (estado de UI) + **TanStack Query** (dados) + **Framer Motion**
-  (animações) + react-router-dom + lucide-react + vite-plugin-pwa.
-- **Backend (Fase 2, ainda não ligado):** **Supabase** (Postgres + Auth + Realtime + RLS).
-  Enquanto `.env` estiver vazio, o app roda 100% num **serviço mock** em memória + `localStorage`.
-- **Casca nativa (ainda não feita):** **Tauri 2** para Windows/Android. Precisa de **Rust**.
-  Alternativa p/ Android: **Capacitor** (decisão adiada — ver HANDOFF).
+## Stack
+- **Frontend único:** React 18 + TypeScript + Vite 5 + Tailwind 3 + Zustand (UI) + TanStack Query
+  (dados, com cache persistido) + Framer Motion + react-router + lucide-react + BlockNote/Mantine
+  (editor de blocos) + dnd-kit (arrastar).
+- **Backend:** **Supabase** (Postgres + Auth + Realtime + RLS + Storage + Edge Functions + pg_cron).
+  Sem `.env`, o app cai no **modo mock** (memória + `localStorage`) — útil só para UI.
+- **Windows:** **Tauri 2** (`src-tauri/`) — bandeja, autostart, always-on-top, single-instance,
+  autoupdate pelo `latest.json` publicado na release.
+- **Android:** **Capacitor 8** (`android/`) — alarme nativo, notificações locais, push via **FCM**,
+  autoupdate pelo `android-latest.json` da release.
 
-## Regras de arquitetura (importante)
-- **A UI nunca chama o backend direto.** Todo acesso a dados passa por `src/services/notesService.ts`
-  (interface `NotesService`). Trocar mock → Supabase = trocar só a implementação exportada ali.
-- **A "presença chamativa" (overlay/always-on-top/notificação) fica atrás de `src/platform/`.**
-  Hoje é a impl web; a impl Tauri entra sem tocar nas telas.
-- **Tokens de cor = fonte única** em `src/styles/tokens.css`, espelhados no `tailwind.config.ts` e em
-  `design/design-tokens.md`. Amarelo é **destaque**, nunca fundo. Cor do lembrete vai na **borda**.
-- Componentes em `screens/` (telas) e `components/` (kit). Estado efêmero no Zustand; dados no Query.
+## Regras de arquitetura
+- **A UI nunca chama o backend direto.** Dados passam por `src/services/*` (`notesService` escolhe
+  mock × `supabaseNotesService`). Hooks em `src/hooks/` embrulham os serviços com TanStack Query.
+- **Tudo que é de SO fica atrás de `src/platform/`** (`web.ts`, `tauri.ts`, `capacitor.ts`,
+  `nativeAlarm.ts`, `nativeUpdater.ts`). Telas não sabem em que casca estão.
+- **Sync econômico das notas** (`src/lib/notesSync.ts` + `useRealtimeSync`): quando se sabe qual nota
+  mudou, busca só ela. Lista inteira só na abertura / a cada 30 min. Não reintroduzir refetch
+  da lista inteira a cada evento — era o maior gasto de egress do Supabase.
+- **Tokens de cor = fonte única** em `src/styles/tokens.css` (espelhados no `tailwind.config.ts`).
+  Amarelo é destaque, nunca fundo. Cor do lembrete vai na borda.
+- **Papéis:** `master` > `admin` > `suporte` > `member` (`user_roles`). Só master/admin criam
+  usuários (Edge Functions `admin-users` / `admin-reset-password`).
+- **Em teste, só para master:** **Grupos** (migração 0048, gate `org_enabled()`) e **Meu Dia**
+  (`/hoje` vira `MeuDiaScreen` para master). Manter assim até o dono liberar.
 
-## Mapa de arquivos
+## Mapa rápido
 ```
 src/
-├── App.tsx                     rotas (/login, /, /pessoas, /ajustes) + overlays globais + atalhos
-├── main.tsx                    QueryClientProvider + render
-├── types.ts                    Reminder, ReminderDraft, Priority, Status, Perm, Person, Settings
-├── lib/constants.ts            CARD_COLORS, PRIORITIES, RECURRENCES
-├── data/mock.ts                SEED_REMINDERS, SEED_PEOPLE
-├── services/
-│   ├── supabase.ts             client (null enquanto .env vazio) → hasSupabase
-│   └── notesService.ts         interface + MockNotesService (localStorage). TROCAR AQUI na Fase 2
-├── platform/index.ts           casca nativa abstraída (web hoje; Tauri depois)
-├── store/useAppStore.ts        Zustand (auth, abas, busca, editor, disparo, toast, settings) + persist
-├── hooks/                      useReminders (+selectMural), usePeople, useKeyboardShortcuts
-├── components/
-│   ├── ReminderCard.tsx        card presentacional (usado no mural e na prévia)
-│   ├── layout/AppShell.tsx     sidebar (desktop) + bottom-nav/FAB (mobile) + topbar
-│   ├── editor/ReminderEditor.tsx  modal/tela-cheia: form + prévia ao vivo + "testar disparo"
-│   ├── trigger/TriggerOverlay.tsx A ASSINATURA: glow+pulso, shake em urgente, ações
-│   └── ui/                      Icon, primitives (Avatar/AvatarStack/PriorityBadge/Toggle), Toast
-├── screens/                    Auth, Mural, People, Settings
-└── styles/                     tokens.css + index.css (Tailwind + focus-visible + masonry)
+├── App.tsx              rotas: /login, / (mural), /hoje, /tarefas, /blocos, /pessoas, /mensagens,
+│                        /ajustes, /notificacoes, /admin, /assistente, /logistica
+├── data/changelog.ts    modal "Novidades" — 1º item = versão atual (igual ao package.json)
+├── services/            notesService (+ supabaseNotesService), auth, admin, ai, dm, org (grupos),
+│                        notifications, push (só FCM nativo), realtime, sticker, integration (webhook)
+├── platform/            web / tauri / capacitor + alarme e updater nativos
+├── hooks/ lib/ store/   dados (Query), utilitários (notesSync, logistics, day…), Zustand
+├── components/          kit + day/ dm/ editor/ people/ trigger/ workspace/ …
+└── screens/             Auth, Mural, Hoje, MeuDia, Tasks, Blocos, People, Messages, Settings,
+                         Notifications, Admin, Assistant, Logistics, ChangePassword
+supabase/migrations/     0001 → 0050, rodadas À MÃO no SQL Editor, em ordem
+supabase/functions/      admin-users, admin-reset-password, ai-assistant, send-push (FCM)
+archive/rotas-v1/        aba "Rotas" antiga, fora do build (ver README dela)
 ```
 
 ## Como rodar
 ```bash
 npm install
-npm run dev        # Vite em http://localhost:5173
-npm run build      # tsc --noEmit + vite build
+npm run dev          # Vite em http://localhost:5173
+npm run build        # tsc --noEmit + vite build (deve passar limpo)
+npm run tauri:dev    # Windows nativo (precisa Rust + MSVC Build Tools)
+npm run cap:sync     # build + sync do Android; depois npm run cap:open
 ```
 
-## Convenções / gotchas
-- **Idioma:** UI e docs em **português (pt-BR)**.
-- **Persistência (Fase 1):** lembretes em `localStorage` (`sb-notas.reminders.v1`); auth+settings via
-  `zustand/persist` (`sb-notas.app.v1`). Reload mantém login e dados. Limpar = apagar essas chaves.
-- **Atalhos:** `N` cria lembrete, `Esc` fecha overlay (`hooks/useKeyboardShortcuts.ts`).
-- **Botão "Simular disparo"** e o teste de disparo são **dev-only** (`import.meta.env.DEV`) — não vão p/ produção.
-- **Protótipo de design:** `design/SB Notas.dc.html` é artefato da ferramenta de design (referencia um
-  `support.js` que não existe no repo) — **não renderiza sozinho**; é fonte de verdade **visual**.
-  O conteúdo dele já foi traduzido em `design/handoff-front-para-code.md`.
-- **Verificação:** rode `npm run dev` e valide no browser (o app é observável). `tsc --noEmit` deve passar limpo.
+## Release
+1. Subir a versão em `package.json` e o fallback local de `android/app/build.gradle` (no CI a
+   versão do APK vem da tag; versionCode = major*10000 + minor*100 + patch).
+2. Novo item no topo de `src/data/changelog.ts`, em linguagem simples (é o que o usuário lê).
+3. Tag `vX.Y.Z` → `.github/workflows/release.yml` gera instalador Windows + `latest.json` e APK +
+   `android-latest.json` na GitHub Release. O workflow falha se a tag ≠ `package.json`.
+4. Branch de trabalho: `to-the-main`; a `main` recebe via PR. Não deixar a `main` atrasar.
 
-## Estado atual e próximos passos
-Ver [`internal/HANDOFF.md`](internal/HANDOFF.md) e [`internal/docs/04-roadmap.md`](internal/docs/04-roadmap.md). Em resumo:
-Fase 0 (pesquisa/escopo) ✅ · Design ✅ · Fase 1 (frontend + refinamentos) ✅.
-Pendente: (1) casca Android Tauri vs Capacitor (adiado) · (2) `src-tauri` p/ Windows (precisa Rust) ·
-(3) ligar Supabase (schema+RLS+Auth+Realtime) trocando a impl de `notesService`.
+## Convenções / gotchas
+- **Idioma:** UI, commits e docs em **pt-BR**.
+- **Migrações:** idempotentes, comentário de cabeçalho explicando o que fazem e o que NÃO afetam.
+  O dono roda no SQL Editor; o Claude não tem acesso ao banco.
+- **pg_cron grava log e nunca apaga:** qualquer agendamento novo precisa caber na limpeza diária
+  `sbnotas-cleanup-cron-log` (0049). Agendamentos ativos: `sbnotas-cleanup-old-data` (03:00) e
+  `sbnotas-cleanup-cron-log` (03:30). **Nada de cron de minuto.**
+- **Web Push (navegador fechado) foi removido** (0049 + 0050). Push só existe no Android via FCM.
+- Não copiar `cron.job`/`cron.job_run_details` para lugar nenhum: podem conter a chave do banco.
+- Botão "Simular disparo" e testes de alarme são **dev-only** (`import.meta.env.DEV`).
+- `CLAUDE.md` está no `.gitignore`, mas continua versionado — edições entram normalmente.

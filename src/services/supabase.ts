@@ -16,5 +16,3 @@ export const supabase: SupabaseClient | null = url && key ? createClient(url, ke
 
 export const hasSupabase = supabase !== null
 
-/** Chave pública VAPID para Web Push (opcional). Vazia = push desabilitado. Ver .env.example. */
-export const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined) ?? ''

@@ -12,7 +12,7 @@
 #   WINDOWS / updater Tauri:
 #     TAURI_SIGNING_PRIVATE_KEY          → conteúdo do sbnotas.key (chave privada minisign)
 #     TAURI_SIGNING_PRIVATE_KEY_PASSWORD → a senha da chave (vazio se não definiu)
-#     VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY / VITE_VAPID_PUBLIC_KEY → front embutido
+#     VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY → front embutido
 #   ANDROID / assinatura do APK (a MESMA keystore sempre — senão a atualização falha):
 #     ANDROID_KEYSTORE_BASE64     → a keystore (.jks) em base64:  base64 -w0 minha.jks  (no Windows: certutil -encode)
 #     ANDROID_KEYSTORE_PASSWORD   → senha da keystore
@@ -75,7 +75,6 @@ jobs:
           # Variáveis lidas pelo Vite no build do front embutido no app:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'SB Notas ${{ github.ref_name }}'
@@ -118,7 +117,6 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-          VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
         run: |
           npm ci
           npm run build

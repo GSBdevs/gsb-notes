@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // SW próprio (injectManifest) para o handler de Web Push, além do precache do Workbox.
+      // SW próprio (injectManifest): precache do Workbox + clique em notificação.
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',

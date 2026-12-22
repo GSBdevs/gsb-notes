@@ -9,7 +9,7 @@ import { saveNativePushToken } from '@/services/pushService'
  * salva o token no Supabase (via serviço) — é o que permite a `send-push` (Edge Function) entregar
  * notificações de app com o app FECHADO. O toque na notificação roteia para a tela certa.
  *
- * Só age no app nativo; web/desktop = no-op (lá o push é Web Push VAPID / bandeja do Tauri).
+ * Só age no app nativo; web/desktop = no-op (no desktop, a bandeja do Tauri mantém o app vivo).
  * NÃO mostra nada em 1º plano: o toast in-app (via Realtime) já cobre o app aberto — evita duplicar.
  */
 export function PushRegistrar() {
