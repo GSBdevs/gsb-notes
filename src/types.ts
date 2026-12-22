@@ -554,8 +554,6 @@ export interface Settings {
   reduce: boolean
   /** Iniciar com o SO (só desktop/Tauri). Fonte da verdade é o próprio SO. */
   autostart: boolean
-  /** Notificações push (Web Push) para o app fechado. Fonte da verdade é a inscrição no navegador. */
-  push: boolean
   /** Cor de destaque do tema (hex de CARD_COLORS). */
   accent: string
   /** Escala da interface (zoom): 1 = padrão. Ajusta o tamanho de tudo no app. */

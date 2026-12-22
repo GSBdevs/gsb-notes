@@ -25,43 +25,55 @@ export interface Release {
 /** Releases, do mais recente para o mais antigo. EDITE AQUI a cada atualização. */
 export const CHANGELOG: Release[] = [
 
-  // TODO (dono): confira `version`   (igual ao package.json/tauri.conf.json) e a data antes de lançar.
+  // TODO (dono): confira `version` (igual ao package.json/tauri.conf.json) e a data antes de lançar.
   {
     version: '1.9.1',
     date: '2026-12-21',
-    title: 'Otimizações de consumo no banco de dados',
+    title: 'Limpeza no servidor',
     changes: [
-      'Otimizações de armazenamento e consumo de dados no banco de dados',
+      'Removida uma tarefa automática do servidor que não era usada e ocupava espaço no banco de dados',
     ],
   },
 
   {
     version: '1.9.0',
     date: '2026-12-21',
-    title: 'Otimizações de consumo no banco de dados',
+    title: 'Menos consumo de dados',
     changes: [
-      'Otimizações de armazenamento e consumo de dados no banco de dados',
+      'O app agora baixa só o que mudou nas notas, em vez de recarregar tudo a cada atualização',
+      'Sincronização em tempo real mais leve',
+    ],
+  },
+
+  {
+    version: '1.8.2',
+    date: '2026-12-04',
+    title: 'Logística',
+    changes: [
+      'Ao criar uma nova rota na Logística, a Pré-Rota dela aparece automaticamente',
     ],
   },
 
   {
     version: '1.8.1',
     date: '2026-11-30',
-    title: 'Atualizações de Segurança e melhorias de desempenho',
+    title: 'Segurança e desempenho',
     changes: [
       'Atualizações de segurança',
-      'Caso aperte em cancelar no lembrete ou tarefa, o racunho do que foi feito fica salvo',
-      'Otimizações de desempenho'
+      'Se você cancelar um lembrete ou tarefa, o rascunho fica salvo',
+      'Descrições longas não estouram mais a tela no disparo do lembrete',
+      'Otimizações de desempenho',
     ],
   },
 
   {
     version: '1.7.0',
     date: '2026-11-05',
-    title: 'Nova aba: Logística',
+    title: 'Acesso ao app e Logística',
     changes: [
-      'Criação de card de rotas personalizados',
-      'Melhor visualização de rotas para tecnicos',
+      'Novos acessos agora são criados pelo administrador',
+      'Quem recebe uma senha do administrador cria uma senha própria ao entrar',
+      'Na Logística, a opção Não feito agora se chama Não Feito / Retorno',
     ],
   },
 
